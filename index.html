@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>외과 실습실 · CPX &amp; OSCE</title>
+<style id="gate">body{margin:0;background:#f3f8f7;color:#12383c;font:16px/1.65 system-ui;display:grid;min-height:100svh;place-items:center;word-break:keep-all}article{max-width:410px;margin:20px;padding:36px;background:white;border:1px solid #dde7e5;border-radius:18px}strong{font-size:12px;color:#137a6c;letter-spacing:.16em}h1{margin:10px 0;font-size:30px}p{color:#4e6669}button{border:0;background:#006e63;color:white;padding:12px 19px;border-radius:8px;font:inherit}</style></head>
+<body><article><strong>SURGERY LAB　 /　 CPX &amp; OSCE</strong><h1>외과 실습실</h1><p id="message" role="status">개인 학습 자료입니다. 전용 링크로 접속하거나 Mac에 저장한 QR 코드를 스캔해주세요.</p><button id="retry" onclick="location.reload()" hidden>다시 시도</button></article>
+<script>
+(async()=>{
+const sid='surgery-cpx-osce-v1',auth=location.hash.match(/^#key=([\w-]{43})$/)
+let secret=auth?.[1]
+if(secret)history.replaceState(null,'',location.pathname)
+try{if(!secret)secret=sessionStorage.getItem(sid)}catch{}
+if(!secret)return
+let msg=document.querySelector('#message'),decoder=new TextDecoder(),encoder=new TextEncoder()
+msg.textContent='학습 자료를 여는 중입니다.'
+try{
+const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(secret.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+let assets={}
+async function unpack(name){
+ const id=name==='app'?'main':assets[name][0]
+ let r=await fetch(id+'.bin',{cache:name==='app'?'no-cache':'default',credentials:'omit'})
+ if(!r.ok)throw Error('fetch')
+ const bytes=new Uint8Array(await r.arrayBuffer())
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:encoder.encode(name)},key,bytes.subarray(12))
+}
+let app=JSON.parse(decoder.decode(await unpack('app')))
+assets=app.map
+try{sessionStorage.setItem(sid,secret)}catch{}
+const cache=new Map(),make=(data,type)=>URL.createObjectURL(new Blob([data],{type}))
+const observer=new IntersectionObserver(entries=>entries.forEach(async({target:img,isIntersecting:visible})=>{
+ if(!visible)return
+ observer.unobserve(img)
+ const f=img.dataset.asset
+ if(!cache.has(f))cache.set(f,unpack(f).then(data=>make(data,f.endsWith('.png')?'image/png':'image/jpeg')))
+ try{img.src=await cache.get(f)}catch{cache.delete(f);img.alt+=' · 불러오기 실패. 다시 열어주세요.'}
+}),{rootMargin:'350px'})
+function watch(){
+ for(const el of document.querySelectorAll('img[data-asset]:not([data-ready])')){
+ el.dataset.ready='1';observer.observe(el)
+ }
+}
+const vids=new Map()
+new MutationObserver(()=>{watch();for(const [v,url] of vids)if(!v.isConnected){v.pause();URL.revokeObjectURL(url);vids.delete(v)}}).observe(document.body,{childList:true,subtree:true})
+window.labSize=x=>Math.ceil(assets['media/v'+x+'.mp4'][1]/1048576)
+window.labVideo=async btn=>{
+ const v=btn.previousElementSibling
+ btn.disabled=true;btn.textContent='영상을 불러오는 중…'
+ try{
+ const data=await unpack(v.dataset.video)
+ if(!v.isConnected)return
+ const url=make(data,'video/mp4');vids.set(v,url);v.src=url;v.hidden=false;btn.remove()
+ v.playbackRate=Number(v.closest('section').querySelector('select').value)
+ v.play().catch(()=>{})
+ }catch{btn.disabled=false;btn.textContent='영상 다시 불러오기'}
+}
+window.labDoc=async btn=>{
+ const [f,hash]=btn.dataset.doc.split('#'),label=btn.textContent
+ btn.disabled=true;btn.textContent='준비 중…'
+ try{
+ const type={pdf:'application/pdf',md:'text/plain;charset=utf-8',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}[f.split('.').pop()]
+ const url=make(await unpack(f),type)
+ const a=document.createElement('a');a.href=url+(hash?'#'+hash:'');a.textContent=label+' 열기'
+ if(f.endsWith('.pdf')||f.endsWith('.md')){a.target='_blank';a.rel='noopener'}else a.download=f.split('/').pop()
+ btn.replaceWith(a)
+ }catch{btn.textContent=label+' 다시 시도';btn.disabled=false}
+}
+document.getElementById('gate').textContent=app.css+' .loadVideo{margin:15px 0}video[hidden]{display:none}.ref{margin:5px 12px 5px 0;text-decoration:underline;font-size:13px}img[data-asset]:not([src]){min-height:60px;background:#eef4f3}'
+document.body.innerHTML=app.html
+const script=document.createElement('script');script.textContent=app.js;document.body.append(script);watch()
+}catch{
+ msg.textContent='자료를 열 수 없습니다. 인터넷 연결을 확인하고 처음 받은 전용 링크로 다시 열어주세요.'
+ document.querySelector('#retry').hidden=false
+}
+})()
+</script></body></html>
